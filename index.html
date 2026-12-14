@@ -68,10 +68,12 @@ h1{font-family:"Shippori Mincho",serif;font-weight:800;font-size:clamp(32px,7vw,
 </style>
 <div id="start"><div class="wrap">
   <h1>Técnicas malditas en primera persona</h1>
-  <p class="lead">La cámara solo lee tus manos: en pantalla ves tus manos fantasma dentro del campo de entrenamiento. Camina con la palma, corta con dos dedos y exorciza muñecos y maldiciones.</p>
+  <p class="lead">La cámara solo lee tus manos: en pantalla ves tus manos fantasma dentro del campo de entrenamiento. Camina con la cabeza, corta pasando la mano como cuchillo y expande tu dominio con un sello.</p>
   <div class="guide" id="guide"></div>
   <div class="row"><span style="font-size:14px;color:var(--dim)">Voz</span>
     <div class="seg" id="langSeg"><button data-l="es-MX" aria-pressed="true">Español</button><button data-l="ja-JP" aria-pressed="false">日本語</button></div>
+    <span style="font-size:14px;color:var(--dim)">Cabeza</span>
+    <div class="seg" id="invSeg"><button data-v="0" aria-pressed="true">Normal</button><button data-v="1" aria-pressed="false">Invertida</button></div>
     <span style="font-size:14px;color:var(--dim)">Calidad</span>
     <div class="seg" id="qSeg"><button data-q="baja">Baja</button><button data-q="auto">Auto</button><button data-q="alta">Alta</button></div>
   </div>
@@ -86,6 +88,7 @@ h1{font-family:"Shippori Mincho",serif;font-weight:800;font-size:clamp(32px,7vw,
 <div id="top">
   <div id="score">Exorcizados 0<small>Preparando…</small></div>
   <div id="tools">
+    <button class="btn" id="bCenter">Centrar</button>
     <button class="btn" id="bQ">Calidad: Auto</button>
     <button class="btn" id="bPip">Cámara: oculta</button>
     <button class="btn" id="bMusic">Tu música</button>
@@ -114,20 +117,20 @@ const store={get(k,d){try{const v=localStorage.getItem('tp_'+k);return v===null?
 
 /* ================= Técnicas ================= */
 const AB={
-  desm:{n:'Desmantelar',c:'#ff4a5a',cd:.22,how:'Índice y medio estirados y corta en cualquier dirección (hacia abajo es lo más fácil). El corte sale desde tu mano con ese ángulo.'},
-  partir:{n:'Partir',c:'#ff6a7a',cd:.8,how:'Haz dos cortes rápidos seguidos: el segundo destaza al enemigo que esté en la mira.'},
-  mundo:{n:'Corte que corta el mundo',c:'#ffffff',cd:9,how:'Dos dedos con las dos manos y corta hacia abajo con ambas al mismo tiempo: la pantalla se parte.'},
-  azul:{n:'Azul',c:'#4fb6ff',cd:2.2,how:'Solo el índice hacia arriba y sostén un momento: esfera que atrae y aplasta.'},
-  rojo:{n:'Rojo',c:'#ff2a3a',cd:1.6,how:'Cierra el puño un momento y ábrelo de golpe: disparo que repele y explota.'},
-  purpura:{n:'Púrpura',c:'#b25cff',cd:7,how:'Índice arriba con las dos manos (azul y rojo) y júntalas: borra todo a su paso.'},
-  duo:{n:'Azul y Rojo',c:'#d07cff',cd:4,how:'Índice arriba con las dos manos, separadas, dos segundos: lanza las dos.'},
-  fuga:{n:'Fuga',c:'#ff7a1a',cd:4,how:'Una mano en puño (el arco) y la otra en pinza como el signo de OK. Aléjala para tensar y abre la pinza.'},
+  desm:{n:'Desmantelar',c:'#ff4a5a',cd:.22,how:'Pasa la mano rápido como un cuchillo, en cualquier dirección. El corte sale desde tu mano con ese mismo ángulo.'},
+  partir:{n:'Partir',c:'#ff6a7a',cd:.8,how:'Dos cortes rápidos seguidos (como una X): el segundo destaza al enemigo de la mira.'},
+  mundo:{n:'Corte que corta el mundo',c:'#ffffff',cd:9,how:'Baja las dos manos rápido al mismo tiempo, como cuchillos: la pantalla se parte.'},
+  azul:{n:'Azul',c:'#4fb6ff',cd:2.2,how:'Apunta con el índice hacia arriba medio segundo: sale una esfera que atrae y aplasta.'},
+  rojo:{n:'Rojo',c:'#ff2a3a',cd:1.6,how:'Empuja la palma abierta hacia la cámara, como si aventaras algo: disparo que repele y explota.'},
+  purpura:{n:'Púrpura',c:'#b25cff',cd:7,how:'Índice arriba con las dos manos (una azul y otra roja) y choca las puntas: borra todo a su paso.'},
+  duo:{n:'Azul y Rojo',c:'#d07cff',cd:4,how:'Índice arriba con las dos manos bien separadas, dos segundos: lanza las dos.'},
+  fuga:{n:'Fuga',c:'#ff7a1a',cd:4,how:'Como arquero: una mano en puño al frente y la otra en pinza (como el signo de OK) jala hacia atrás. Abre la pinza para soltar la flecha.'},
   destello:{n:'Destello Negro',c:'#ff2a3a',cd:.4,how:'Lanza el puño hacia la cámara justo cuando el anillo rojo se cierra sobre la mira.'},
-  vacio:{n:'Vacío Inconmensurable',c:'#7fe9ff',cd:0,how:'Dedos cruzados quietos un segundo y grita «Expansión de dominio»: todo queda paralizado.'},
-  relicario:{n:'Relicario Maldito',c:'#ff2a3d',cd:0,how:'Manos unidas con índice y medio arriba y grita la frase: cortes sin fin en todo el dominio.'}
+  vacio:{n:'Vacío Inconmensurable',c:'#7fe9ff',cd:0,how:'Índice y medio arriba (juntos o cruzados) y quietos un instante: se expande solo y se oye la frase.'},
+  relicario:{n:'Relicario Maldito',c:'#ff2a3d',cd:0,how:'Junta las dos manos frente a ti, como rezando, un instante: se expande solo con cortes sin fin.'}
 };
 const cd={};for(const k in AB)cd[k]=0;
-$('guide').innerHTML=`<div class="g" style="--c:#7dff9a"><i></i><b>Moverte</b><span>Mano abierta = palanca. Súbela para avanzar, bájala para retroceder y muévela a los lados para girar. Al centro te quedas quieto.</span></div>`+
+$('guide').innerHTML=`<div class="g" style="--c:#7dff9a"><i></i><b>Moverte con la cabeza</b><span>Gira la cabeza a un lado y das vuelta a velocidad fija. Acerca la cara a la pantalla para avanzar y aléjala para retroceder. Al centro te quedas quieto. «Centrar» recalibra.</span></div>`+
   Object.values(AB).map(a=>`<div class="g" style="--c:${a.c}"><i></i><b>${a.n}</b><span>${a.how}</span></div>`).join('')+
   `<div class="g" style="--c:#ffd36a"><i></i><b>Con la voz</b><span>Di el nombre de una técnica («Azul», «Rojo», «Púrpura», «Fuga», «Desmantelar», «Partir», «Destello negro») para lanzarla sin ademán.</span></div>`;
 
@@ -375,7 +378,8 @@ function castPunch(force){const d=crossDir(),best=nearestTarget(d,.65,7.5),black
 const D={phase:'none',kind:null,t:0,armed:null,armT:0,applied:false,music:false,ox:0,oy:0,slashT:0,title:null};
 const RS=[];
 function armDomain(k,sp){D.armed=k;D.armT=9;D.ox=sp?sp.x:W/2;D.oy=sp?sp.y:H/2;play(k==='vacio'?'arm_v':'arm_r',.8);showPrompt('¡Grita «Expansión de dominio»!',`Sello de ${AB[k].n} listo · también vale decir su nombre`,true);}
-function startDomain(k){if(D.phase!=='none')return;if(!D.armed){D.ox=W/2;D.oy=H*.6;}D.armed=null;hidePrompt();Object.assign(D,{kind:k,phase:'in',t:0,applied:false,music:false});D.title=makeTitle(k);
+function speak(t){try{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='es-MX';u.rate=.92;u.pitch=.75;const v=speechSynthesis.getVoices().find(x=>/^es/i.test(x.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+function startDomain(k,sp){if(D.phase!=='none')return;if(sp){D.ox=sp.x;D.oy=sp.y;}else if(!D.armed){D.ox=W/2;D.oy=H*.6;}speak('Expansión de dominio. '+AB[k].n+'.');D.armed=null;hidePrompt();Object.assign(D,{kind:k,phase:'in',t:0,applied:false,music:false});D.title=makeTitle(k);
   play(k==='vacio'?'dom_v':'dom_r',1);musicFade(.5);for(const e of EN)e.hold=3;}
 function applyDomain(k){if(k==='vacio'){setSky('vacio');world.visible=false;ground.visible=false;voidSet.visible=true;for(const e of EN)freeze(e);}
   else{setSky('relicario');relicSet.visible=true;const f=new V3(-Math.sin(cam.rotation.y),0,-Math.cos(cam.rotation.y));moon.position.copy(cam.position).addScaledVector(f,260).setY(85);groundMat.color.setHex(0x3a0a0e);hemi.color.setHex(0xff6a6a);sun.color.setHex(0xff3030);}}
@@ -501,11 +505,14 @@ async function prepareAudio(){try{for(const k in SFX){const[len,fn]=SFX[k];AU.bu
 
 /* ================= VISIÓN: solo manos ================= */
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const FACE_URL='https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const HAND_URL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const video=$('vid');let hl=null,camOK=false,vw=640,vh=480,lastVT=-1,lastDet=0,detGap=33;
+const video=$('vid');let fl=null,vTick=0,hl=null,camOK=false,vw=640,vh=480,lastVT=-1,lastDet=0,detGap=33;
 async function initVision(say){const V=await import(MP+'/vision_bundle.mjs');const fs=await V.FilesetResolver.forVisionTasks(MP+'/wasm');say('Cargando lector de manos…');
   const mk=d=>V.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:HAND_URL,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.45,minTrackingConfidence:.45});
-  try{hl=await mk('GPU');}catch(e){hl=await mk('CPU');}}
+  try{hl=await mk('GPU');}catch(e){hl=await mk('CPU');}
+  say('Cargando seguimiento de cabeza…');const mf=d=>V.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:FACE_URL,delegate:d},runningMode:'VIDEO',numFaces:1});
+  try{fl=await mf('GPU');}catch(e){try{fl=await mf('CPU');}catch(_){fl=null;}}}
 async function startCamera(){const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
   video.srcObject=s;$('pip').srcObject=s;await new Promise(r=>{if(video.readyState>=1)r();else video.onloadedmetadata=r;});await video.play();try{await $('pip').play();}catch(e){}vw=video.videoWidth||640;vh=video.videoHeight||480;camOK=true;}
 const E=(h,t,p,k=1.08)=>dd(h[t],h[0])>dd(h[p],h[0])*k;
@@ -514,7 +521,7 @@ function shapeOf(h){const i=E(h,8,6),m=E(h,12,10),r=E(h,16,14),p=E(h,20,18);
 function crossed(h){const lx=h[17].x-h[5].x,ly=h[17].y-h[5].y,pr=p=>(p.x-h[5].x)*lx+(p.y-h[5].y)*ly;return pr(h[8])>=pr(h[12]);}
 function joined(a,b){const s=(dd(a[0],a[9])+dd(b[0],b[9]))/2;return dd(a[8],b[8])<s*.45&&dd(a[12],b[12])<s*.5&&dd(a[0],b[0])<s*1.7;}
 const HS=new Map();let hands=[],lastHT=0,lastSlashT=0;
-const joy={on:false,x:0,y:0,P:null};
+let domLock=0;
 const twin={t:0,latch:false,L:null,R:null,near:0},solo={t:0,latch:false,P:null},bow={on:false,charged:false,draw:0,pid:null,fP:null,pP:null,last:0},dh={vacio:0,relicario:0};
 function onHands(res,now){const dt=lastHT?Math.min(.12,(now-lastHT)/1000):.033;lastHT=now;
   const L=res.landmarks||[],HD=res.handedness||res.handednesses||[],ids=new Set(),list=[];
@@ -527,39 +534,51 @@ function onHands(res,now){const dt=lastHT?Math.min(.12,(now-lastHT)/1000):.033;l
     const o=h.hist[0],dtt=Math.max(.03,(now-o.t)/1000);h.vx=(nx-o.x)/dtt;h.vy=(ny-o.y)/dtt;h.sr=s/o.s;h.speed=Math.hypot(h.vx,h.vy*vh/vw);
     Object.assign(h,sh,{raw,P,s,nx,ny,c:P[9],seen:now});if(h.two)h.twoT=now;h.cross=h.two&&crossed(raw);list.push(h);}
   for(const[k,h]of HS)if(now-h.seen>400)HS.delete(k);
-  hands=list;if(playing&&D.phase!=='in')gestures(list,now,dt);else joy.on=false;}
+  hands=list;if(playing&&D.phase!=='in')gestures(list,now,dt);}
 function gestures(hs,now,dt){
-  /* cortes: dos dedos + movimiento rápido. La forma se recuerda unos ms porque con el movimiento la mano sale borrosa */
-  for(const h of hs){const two=now-h.twoT<280;
-    if(h.stroke){h.trail.push({x:h.P[8].x,y:h.P[8].y,t:now});if(h.speed<.5||now-h.strokeT>450)h.stroke=false;}
-    else if(two&&!h.open&&h.speed>.85){h.stroke=true;h.strokeT=now;h.ang=Math.atan2(h.vy*H,h.vx*W);h.down=Math.sin(h.ang)>.55;h.trail=[{x:W*h.hist[0].tx,y:H*h.hist[0].ty,t:now},{x:h.P[8].x,y:h.P[8].y,t:now}];fireSlash(h,now);}}
-  /* palanca de movimiento: mano abierta */
-  const palm=hs.find(h=>h.open&&!h.stroke&&h.speed<1.3);
-  if(palm){joy.on=true;joy.P=palm.c;joy.x=clamp((palm.nx-.5)/.28,-1,1);joy.y=clamp((palm.ny-.48)/.26,-1,1);}else joy.on=false;
-  /* puño: golpe y Rojo */
-  for(const h of hs){if(h.fist){if(!h.fistStart)h.fistStart=now;h.fistLast=now;if(h.sr>1.22&&h.hist.length>2&&now-h.lastPunch>420&&!bow.on){h.lastPunch=now;castPunch();}}
-    else{if(h.fistStart&&h.open&&now-h.fistLast<380&&h.fistLast-h.fistStart>250&&now-h.lastPunch>600&&cd.rojo<=0){castRojo(scrDir(h.c));h.fistStart=0;}if(now-h.fistLast>380)h.fistStart=0;}}
-  /* índice arriba: Azul, Púrpura, Azul y Rojo */
+  /* 1) sellos de dominio: tolerantes y automáticos (se activan solos, sin voz) */
+  if(D.phase==='none'&&now>domLock){
+    let pair=null;if(hs.length>=2){const[a,b]=hs,sz=(dd(a.raw[0],a.raw[9])+dd(b.raw[0],b.raw[9]))/2;
+      if(dd(a.raw[9],b.raw[9])<sz*1.7&&!a.fist&&!b.fist&&!(a.point&&b.point)&&a.speed<.55&&b.speed<.55)pair=[a,b];}
+    dh.relicario=pair?dh.relicario+dt:Math.max(0,dh.relicario-dt*3);
+    const v=pair?null:hs.find(h=>(h.two||h.cross)&&h.speed<.5);dh.vacio=v?dh.vacio+dt:Math.max(0,dh.vacio-dt*3);
+    if(dh.relicario>.35){dh.relicario=dh.vacio=0;startDomain('relicario',mid(pair[0].c,pair[1].c));return;}
+    if(dh.vacio>.4){dh.relicario=dh.vacio=0;startDomain('vacio',v.c);return;}}
+  /* 2) cortes: cualquier mano (que no sea puño ni índice solo) pasada rápido como cuchillo */
+  for(const h of hs){
+    if(h.stroke){h.trail.push({x:h.P[8].x,y:h.P[8].y,t:now});if(h.speed<.45||now-h.strokeT>450)h.stroke=false;}
+    else if(!h.fist&&!h.point&&h.speed>.9&&h.hist.length>2&&!bow.on){h.stroke=true;h.strokeT=now;h.ang=Math.atan2(h.vy*H,h.vx*W);h.down=Math.sin(h.ang)>.55;
+      h.trail=[{x:W*h.hist[0].tx,y:H*h.hist[0].ty,t:now},{x:h.P[8].x,y:h.P[8].y,t:now}];fireSlash(h,now);}}
+  /* 3) empujes hacia la cámara: puño = golpe / Destello Negro, palma = Rojo */
+  for(const h of hs){if(h.hist.length<3||h.stroke||now-h.lastPunch<450)continue;
+    if(h.sr>1.22&&h.speed<1.3){if(h.fist&&!bow.on){h.lastPunch=now;castPunch();domLock=now+800;}else if(h.open&&cd.rojo<=0){h.lastPunch=now;castRojo(scrDir(h.c));domLock=now+800;}}}
+  /* 4) índice arriba: Azul (una mano), Púrpura (chocar puntas), Azul y Rojo (separadas) */
   const pts=hs.filter(h=>h.point);
   if(pts.length>=2){solo.t=0;solo.P=null;const[a,b]=pts[0].c.x<pts[1].c.x?[pts[0],pts[1]]:[pts[1],pts[0]];twin.L=a.P[8];twin.R=b.P[8];
     const dist=Math.hypot(a.raw[8].x-b.raw[8].x,a.raw[8].y-b.raw[8].y)/vh;twin.near=clamp(1-(dist-.1)/.35,0,1);
-    if(!twin.latch){twin.t+=dt;if(twin.t>.25&&dist<.14&&cd.purpura<=0){castPurpura();twin.latch=true;}else if(twin.t>1.8&&dist>.25&&cd.duo<=0){castDuo();twin.latch=true;}}}
+    if(!twin.latch){twin.t+=dt;if(twin.t>.15&&dist<.17&&cd.purpura<=0){castPurpura();twin.latch=true;domLock=now+1500;}else if(twin.t>1.8&&dist>.3&&cd.duo<=0){castDuo();twin.latch=true;domLock=now+1200;}}}
   else{twin.t=0;twin.latch=false;twin.L=twin.R=null;
-    if(pts.length===1){const h=pts[0];solo.P=h.P[8];if(!solo.latch){solo.t+=dt;if(solo.t>.6&&cd.azul<=0){castAzul(scrDir(h.P[8]));solo.latch=true;}}}else{solo.t=0;solo.latch=false;solo.P=null;}}
-  /* Fuga */
-  const fH=hs.find(h=>h.fist),pH2=hs.find(h=>h.pinch&&h!==fH);
-  if(fH&&pH2){bow.on=true;bow.fP=fH.c;bow.pP=mid(pH2.P[4],pH2.P[8]);bow.draw=dd(fH.raw[9],pH2.raw[9])/vh;bow.pid=pH2.id;bow.last=now;if(bow.draw>.28)bow.charged=true;}
-  else if(bow.on){const ph=hs.find(h=>h.id===bow.pid);if(bow.charged&&ph&&!ph.pinch&&now-bow.last<450){if(cd.fuga<=0)castFuga();bow.on=bow.charged=false;}else if(now-bow.last>450)bow.on=bow.charged=false;}
-  /* sellos de dominio */
-  if(D.phase==='none'){const c=hs.find(h=>h.cross&&h.speed<.5);dh.vacio=c?dh.vacio+dt:Math.max(0,dh.vacio-dt*2);
-    const j=hs.length>=2&&hs[0].two&&hs[1].two&&joined(hs[0].raw,hs[1].raw)&&hs[0].speed<.5;dh.relicario=j?dh.relicario+dt:Math.max(0,dh.relicario-dt*2);
-    if(dh.vacio>.9&&D.armed!=='vacio'&&c){armDomain('vacio',c.c);dh.vacio=0;}if(dh.relicario>.9&&D.armed!=='relicario'&&j){armDomain('relicario',mid(hs[0].c,hs[1].c));dh.relicario=0;}}}
-function fireSlash(h,now){const other=hands.find(o=>o!==h&&o.stroke&&now-o.strokeT<300&&o.down);
+    if(pts.length===1){const h=pts[0];solo.P=h.P[8];if(!solo.latch){solo.t+=dt;if(solo.t>.5&&cd.azul<=0){castAzul(scrDir(h.P[8]));solo.latch=true;}}}else{solo.t=0;solo.latch=false;solo.P=null;}}
+  /* 5) Fuga: puño al frente + la otra mano (puño o pinza) jala hacia atrás y se abre */
+  if(hs.length>=2){const[a,b]=hs,bowH=a.fist&&b.pinch?a:b.fist&&a.pinch?b:null,strH=bowH?(bowH===a?b:a):null;
+    if(bowH&&strH){bow.on=true;bow.fP=bowH.c;bow.pP=mid(strH.P[4],strH.P[8]);bow.draw=dd(bowH.raw[9],strH.raw[9])/vh;bow.pid=strH.id;bow.last=now;if(bow.draw>.26)bow.charged=true;domLock=now+600;}
+    else if(bow.on){const ph=hs.find(h=>h.id===bow.pid);if(bow.charged&&ph&&!ph.fist&&!ph.pinch&&now-bow.last<450){if(cd.fuga<=0)castFuga();bow.on=bow.charged=false;}else if(now-bow.last>450)bow.on=bow.charged=false;}}
+  else if(bow.on&&now-bow.last>450)bow.on=bow.charged=false;}
+function fireSlash(h,now){const other=hands.find(o=>o!==h&&o.stroke&&now-o.strokeT<300&&o.down);domLock=now+700;
   if(h.down&&other&&cd.mundo<=0){castMundo((h.ang+other.ang)/2);lastSlashT=0;return;}
   if(lastSlashT&&now-lastSlashT<550&&cd.partir<=0){castPartir();lastSlashT=0;return;}
   if(cd.desm<=0){castDesm(h.P[8],h.ang);lastSlashT=now;}}
-function vision(now){if(!camOK||!hl||video.readyState<2||now-lastDet<detGap||video.currentTime===lastVT)return;lastVT=video.currentTime;lastDet=now;
-  try{onHands(hl.detectForVideo(video,now),now);}catch(e){console.warn(e);}}
+/* cabeza: control digital (no proporcional) con histéresis */
+const head={ok:false,seen:0,turn:0,move:0,dy:0,sz:1};let calib=null,invertHead=false;
+function recenter(){calib={n:0,y:0,h:0,ready:false};head.turn=head.move=0;}
+function onFace(res,now){const L=res.faceLandmarks&&res.faceLandmarks[0];if(!L){head.ok=false;head.turn=head.move=0;return;}
+  const nose=L[1],l=L[234],r=L[454],fw=Math.abs(r.x-l.x)||1e-3,yaw=(nose.x-(l.x+r.x)/2)/fw,fh=Math.abs(L[152].y-L[10].y)||1e-3;head.ok=true;head.seen=now;
+  if(!calib)recenter();if(!calib.ready){calib.y+=yaw;calib.h+=fh;if(++calib.n>=12){calib.y/=12;calib.h/=12;calib.ready=true;}return;}
+  const dy=(yaw-calib.y)*(invertHead?-1:1),sz=fh/calib.h;head.dy=dy;head.sz=sz;
+  if(head.turn===0){if(dy>.12)head.turn=1;else if(dy<-.12)head.turn=-1;}else if(head.turn*dy<.07)head.turn=0;
+  if(head.move===0){if(sz>1.12)head.move=1;else if(sz<.89)head.move=-1;}else if(head.move===1&&sz<1.06||head.move===-1&&sz>.94)head.move=0;}
+function vision(now){if(!camOK||!hl||video.readyState<2||now-lastDet<detGap||video.currentTime===lastVT)return;lastVT=video.currentTime;lastDet=now;vTick++;
+  try{onHands(hl.detectForVideo(video,now),now);if(fl&&vTick%3===0)onFace(fl.detectForVideo(video,now),now);}catch(e){console.warn(e);}}
 
 /* ================= VOZ ================= */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recOn=false,lang='es-MX',heardT=0;const lastCmd={};
@@ -594,11 +613,13 @@ function begin(){$('start').style.display='none';$('top').style.display='flex';b
 $('langSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;lang=b.dataset.l;for(const x of $('langSeg').children)x.setAttribute('aria-pressed',x===b);if(recOn)startSpeech();});
 $('qSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setQuality(b.dataset.q);});
 const say=t=>{$('load').textContent=t;};
-$('go').addEventListener('click',async()=>{audioInit();if(camOK){begin();return;}$('go').disabled=true;startSpeech();say('Pidiendo permiso de cámara…');
+$('go').addEventListener('click',async()=>{audioInit();speak(' ');if(camOK){begin();return;}$('go').disabled=true;startSpeech();say('Pidiendo permiso de cámara…');
   try{await startCamera();}catch(e){say('No se pudo abrir la cámara ('+e.name+'). Revisa los permisos o usa «Jugar sin cámara».');$('go').disabled=false;return;}
   say('Descargando el lector de manos (unos 8 MB la primera vez)…');try{await initVision(say);}catch(e){console.warn(e);say('No cargó el lector de manos; puedes jugar con los botones.');}
-  begin();showPrompt('Abre la mano para caminar','Súbela para avanzar, a los lados para girar · dos dedos para cortar',false,5000);});
+  begin();recenter();showPrompt('Mira al frente un segundo','Luego gira la cabeza para dar vuelta y acerca la cara para avanzar',false,5000);});
 $('nocam').addEventListener('click',()=>{audioInit();begin();showPrompt('Arrastra para girar','Toca una técnica abajo · ▲▼ para caminar',false,4000);});
+$('bCenter').addEventListener('click',()=>{recenter();showPrompt('Mira al frente','Recalibrando la cabeza…',false,1500);});
+$('invSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;invertHead=b.dataset.v==='1';for(const x of $('invSeg').children)x.setAttribute('aria-pressed',x===b);});
 $('bQ').addEventListener('click',()=>setQuality(qName==='auto'?'baja':qName==='baja'?'alta':'auto'));
 $('bPip').addEventListener('click',()=>{const p=$('pip'),on=p.style.display!=='block';p.style.display=on?'block':'none';$('bPip').textContent='Cámara: '+(on?'mini':'oculta');});
 $('bMute').addEventListener('click',()=>{muted=!muted;$('bMute').textContent='Sonido: '+(muted?'no':'sí');if(AU.master)AU.master.gain.value=muted?0:.9;$('userAudio').muted=muted;});
@@ -619,9 +640,9 @@ addEventListener('keyup',e=>{if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e
 /* ================= Cámara del jugador (movida con las manos) ================= */
 let bodyYaw=0,lookPitch=0;
 function updateCamera(dt){let turn=keyTurn*1.9,mv=keyMove||touchMove;
-  if(joy.on&&D.phase!=='in'){const ax=Math.abs(joy.x);if(ax>.22)turn-=Math.sign(joy.x)*((ax-.22)/.78)*2.3;if(joy.y<-.2)mv=(-joy.y-.2)/.8;else if(joy.y>.3)mv=-(joy.y-.3)/.7;}
+  const hf=head.ok&&calib&&calib.ready&&performance.now()-head.seen<600;if(hf&&!turn&&!mv){turn=head.turn*1.7;mv=head.move;}
   if(D.phase==='in')mv=turn=0;bodyYaw+=turn*dt;
-  if(mv&&playing){const s=mv>0?6*Math.min(1,mv+.2):3.5*Math.max(-1,mv-.1);cam.position.x-=Math.sin(bodyYaw)*s*dt;cam.position.z-=Math.cos(bodyYaw)*s*dt;const r=Math.hypot(cam.position.x,cam.position.z);if(r>62){cam.position.x*=62/r;cam.position.z*=62/r;}}
+  if(mv&&playing){const s=mv>0?5.5:-3.5;cam.position.x-=Math.sin(bodyYaw)*s*dt;cam.position.z-=Math.cos(bodyYaw)*s*dt;const r=Math.hypot(cam.position.x,cam.position.z);if(r>62){cam.position.x*=62/r;cam.position.z*=62/r;}}
   lookPitch=lerp(lookPitch,manPitch+camFx.pitch,.15);cam.position.y=1.7+camFx.dy+(mv?Math.sin(T*9)*.05:0);
   shake*=Math.pow(.03,dt);const sk=shake*.0022;cam.rotation.set(lookPitch+rand(-sk,sk),bodyYaw+rand(-sk,sk),rand(-sk,sk)*.5);
   fovKick*=Math.pow(.02,dt);const f=camFx.fov+fovKick;if(Math.abs(f-cam.fov)>.05)setFov(f);}
@@ -649,10 +670,11 @@ function drawOverlay(dt){fx.setTransform(fxS,0,0,fxS,0,0);fx.clearRect(0,0,W,H);
   for(const h of hands){const P=h.P,two=now-h.twoT<280,col=h.stroke||two?'255,90,105':h.point?'90,180,255':h.pinch?'255,150,60':h.fist?'215,215,235':h.open?'125,255,154':'255,255,255';
     fx.beginPath();for(const[a,b]of CONN){fx.moveTo(P[a].x,P[a].y);fx.lineTo(P[b].x,P[b].y);}fx.strokeStyle=`rgba(${col},.16)`;fx.lineWidth=24;fx.stroke();fx.strokeStyle=`rgba(${col},.8)`;fx.lineWidth=3;fx.stroke();
     const tr=h.trail.filter(p=>now-p.t<220);h.trail=tr;if(tr.length>1){fx.globalCompositeOperation='lighter';for(let i=1;i<tr.length;i++){const k=i/(tr.length-1);fx.beginPath();fx.moveTo(tr[i-1].x,tr[i-1].y);fx.lineTo(tr[i].x,tr[i].y);fx.strokeStyle=`rgba(255,60,80,${.45*k})`;fx.lineWidth=4+20*k;fx.stroke();fx.strokeStyle=`rgba(255,255,255,${.4+.6*k})`;fx.lineWidth=2+5*k;fx.stroke();}fx.globalCompositeOperation='source-over';}}
-  /* palanca */
-  if(joy.on&&joy.P){const p=joy.P;fx.strokeStyle='rgba(125,255,154,.55)';fx.lineWidth=2;fx.beginPath();fx.arc(p.x,p.y,54,0,6.283);fx.stroke();
-    const ax=Math.abs(joy.x)>.22?joy.x:0,ay=joy.y<-.2||joy.y>.3?joy.y:0;if(ax||ay){fx.fillStyle='rgba(125,255,154,.9)';fx.beginPath();fx.arc(p.x+ax*40,p.y+ay*40,9,0,6.283);fx.fill();}
-    fx.font='700 13px "Zen Kaku Gothic New",sans-serif';fx.textAlign='center';fx.fillStyle='rgba(200,255,210,.9)';fx.fillText(ay<0?'Avanzar':ay>0?'Atrás':ax?'Girar':'Quieto',p.x,p.y+74);}
+  /* indicador de cabeza */
+  if(camOK&&fl&&D.phase!=='in'){const x0=W/2,y0=70,on=head.ok&&calib&&calib.ready;fx.font='700 13px "Zen Kaku Gothic New",sans-serif';fx.textAlign='center';fx.textBaseline='middle';
+    fx.fillStyle='rgba(0,0,0,.45)';fx.beginPath();fx.roundRect?fx.roundRect(x0-92,y0-16,184,32,16):fx.rect(x0-92,y0-16,184,32);fx.fill();
+    const txt=!head.ok?'Sin cara a la vista':!on?'Calibrando… mira al frente':(head.turn>0?'◀ Girando':head.turn<0?'Girando ▶':'')+(head.move>0?(head.turn?' · ':'')+'Avanzando':head.move<0?(head.turn?' · ':'')+'Retrocediendo':'')||'Quieto';
+    fx.fillStyle=on&&(head.turn||head.move)?'#7dff9a':'rgba(255,255,255,.8)';fx.fillText(txt,x0,y0);}
   fx.globalCompositeOperation='lighter';
   if(solo.P&&solo.t>0&&!solo.latch)orb2d(solo.P,12+solo.t*45,'60,150,255');
   if(twin.L&&twin.R){orb2d(twin.L,30,'60,150,255');orb2d(twin.R,30,'255,40,60');if(twin.near>.2)orb2d(mid(twin.L,twin.R),20+twin.near*70,'170,80,255');}
@@ -689,7 +711,7 @@ function drawOverlay(dt){fx.setTransform(fxS,0,0,fxS,0,0);fx.clearRect(0,0,W,H);
 /* ================= HUD ================= */
 let hudN=0;
 function hud(){if(++hudN%6)return;const now=performance.now();
-  const st=!camOK?'Sin cámara':!hl?'Sin lector de manos':hands.length?`${hands.length} mano${hands.length>1?'s':''} detectada${hands.length>1?'s':''}`:'Muestra tus manos';
+  const st=!camOK?'Sin cámara':!hl?'Sin lector de manos':(fl&&!head.ok?'Sin cara · ':'')+(hands.length?`${hands.length} mano${hands.length>1?'s':''} detectada${hands.length>1?'s':''}`:'Muestra tus manos');
   const dm=D.phase==='on'?` · Dominio ${Math.ceil(16-D.t)} s`:'';
   $('score').innerHTML=`Exorcizados ${score}${combo>1&&now-lastKill<2600?` · combo ×${combo}`:''}<small>${st}${dm}${bfStreak>1?` · Destellos seguidos ${bfStreak}`:''}</small>`;
   abBtns.forEach(b=>{const k=b.dataset.k,p=AB[k].cd?clamp(cd[k]/AB[k].cd,0,1):0;b.style.setProperty('--p',p.toFixed(2));});
@@ -710,7 +732,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(.05,(now-las
   if(ifr>0){ifr--;glc.style.filter=ifr>0?'invert(1) contrast(1.8) grayscale(1)':'';}
   drawOverlay(rdt);hud();}
 requestAnimationFrame(frame);
-if(location.hash==='#debug')window.__dbg={onHands,EN,D,cast,castDesm,startDomain,hands:()=>hands,joy,score:()=>score,setQuality,vwh:()=>[vw,vh]};
+if(location.hash==='#debug')window.__dbg={onHands,EN,D,cast,castDesm,startDomain,hands:()=>hands,head,onFace,score:()=>score,setQuality,vwh:()=>[vw,vh]};
 }
 </script>
 </body>
