@@ -112,6 +112,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .seg button{min-height:38px;padding:6px 14px;border-radius:999px;font-size:14px;font-weight:700;background:none}
 .seg button[aria-pressed=true]{background:#fff;color:#000}
 @media(max-width:620px){.guide{grid-template-columns:minmax(0,1fr)}}
+/* con «Reducir movimiento» activado: todo aparece directo, sin animación */
+@media (prefers-reduced-motion:reduce){.title .ch,.sub,.cta,.minor{opacity:1!important;transform:none!important}.cut::before{transform:scaleX(1)!important}#toast.go{opacity:1!important}.blob{animation:none!important}}
 </style>
 <div id="start">
   <div class="bgx"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grid"></div><div class="vig"></div></div>
@@ -719,7 +721,7 @@ function cast(k){audioInit();if(cd[k]>0)return;
 let promptT=0;
 function showPrompt(big,small,shout,ms){$('pBig').textContent=big;$('pSmall').textContent=small||'';$('shout').style.display=shout?'inline-block':'none';promptT=ms?performance.now()+ms:0;}
 function hidePrompt(){showPrompt('','',false);}
-function toast(t,c){const e=$('toast');e.querySelector('b').textContent=t;e.style.setProperty('--c',c);e.className='';void e.offsetWidth;e.className='go';}
+let toastT=0;function toast(t,c){const e=$('toast');e.querySelector('b').textContent=t;e.style.setProperty('--c',c);e.className='';void e.offsetWidth;e.className='go';clearTimeout(toastT);toastT=setTimeout(()=>{e.className='';},1300);}
 let flashA=0,flashCol='#fff',ifr=0;function flash(c,a){flashCol=c;flashA=Math.max(flashA,a);}
 function impactFrame(){ifr=3;}
 let shake=0,slowT=0,slowV=1,timeScale=1;function slowmo(v,d){slowV=v;slowT=d;}
