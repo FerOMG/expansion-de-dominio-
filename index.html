@@ -127,6 +127,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
     <div class="ring"><div class="spin"></div><svg viewBox="0 0 120 120"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#4f8bff"/><stop offset=".5" stop-color="#b25cff"/><stop offset="1" stop-color="#ff2a4a"/></linearGradient></defs><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" id="arc" cx="60" cy="60" r="52"/></svg><b id="pct">0%</b></div>
     <div class="ltitle">Técnicas Malditas</div>
     <div id="step">Preparando…</div>
+    <button class="btn" id="skip" style="display:none">Entrar ya</button>
   </div>
 </div>
 <div class="sheet" id="how"><div class="panel"><div class="phead"><h2>Cómo se juega</h2><button class="x" data-close aria-label="Cerrar">✕</button></div><div class="guide" id="guide"></div></div></div>
@@ -572,7 +573,7 @@ const SFX={
 };
 let audioPrep=null;
 function prepareAudio(prog=()=>{}){if(audioPrep)return audioPrep;return audioPrep=(async()=>{try{if(!AU.c)return;const jobs=Object.keys(SFX).map(k=>[k,()=>render(SFX[k][0],1,SFX[k][1])]);
-  for(const k in FILES)jobs.push([k,async()=>{try{const r=await fetch('audio/'+FILES[k]);const ab=await r.arrayBuffer();return await new Promise((ok,no)=>{const p=AU.c.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no);});}catch(e){console.warn('sin archivo',k);return null;}}]);
+  for(const k in FILES)jobs.push([k,async()=>{try{const r=await within(fetch('audio/'+FILES[k]),12000,k);if(!r.ok)return null;const ab=await within(r.arrayBuffer(),15000,k);return await within(new Promise((ok,no)=>{const p=AU.c.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no);}),10000,k);}catch(e){console.warn('sin archivo',k,e);return null;}}]);
   for(let i=0;i<jobs.length;i++){AU.buf[jobs[i][0]]=await jobs[i][1]();prog((i+1)/jobs.length);await new Promise(r=>setTimeout(r,0));}AU.ready=true;}catch(e){console.warn('audio',e);}})();}
 
 /* ================= VISIÓN: solo manos ================= */
@@ -595,13 +596,15 @@ self.onmessage=async e=>{const m=e.data;
 let VW=null,wBusy=false,wSent=0;
 function initVisionWorker(say){return new Promise((res,rej)=>{if(!window.Worker||!window.createImageBitmap){rej(new Error('sin worker'));return;}let w;
   try{w=new Worker(URL.createObjectURL(new Blob([WCODE],{type:'text/javascript'})));}catch(e){rej(e);return;}
-  const to=setTimeout(()=>{w.terminate();rej(new Error('tiempo'));},60000);
-  w.onmessage=e=>{const m=e.data;if(m.t==='step')say(m.s==='face'?'Cargando seguimiento de cabeza…':'Cargando lector de manos…');
+  let to=0;const arm=()=>{clearTimeout(to);to=setTimeout(()=>{w.terminate();rej(new Error('tiempo'));},20000);};arm();
+  w.onmessage=e=>{const m=e.data;if(m.t==='step')arm();if(m.t==='step')say(m.s==='face'?'Cargando seguimiento de cabeza…':'Cargando lector de manos…');
     else if(m.t==='ready'){clearTimeout(to);w.onmessage=onWorker;VW=w;hl=true;fl=m.face||null;res();}else if(m.t==='fail'){clearTimeout(to);w.terminate();rej(new Error(m.e));}};
   w.onerror=e=>{clearTimeout(to);w.terminate();rej(e);};w.postMessage({t:'init',mp:MP,hand:HAND_URL,face:FACE_URL});});}
 function onWorker(e){const m=e.data;if(m.t==='faceok'){recenter();return;}if(m.t!=='res')return;wBusy=false;if(m.hands)onHands(m.hands,m.ts);if(m.face)onFace(m.face,m.ts);}
-async function initVision(say){try{await initVisionWorker(say);return;}catch(e){console.warn('worker',e);VW=null;}
+const UA=navigator.userAgent,WEBKIT=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(UA)&&!/Chrome|CriOS|Chromium|Android|Edg|OPR/.test(UA));
+async function initVision(say){if(!WEBKIT){try{await initVisionWorker(say);return;}catch(e){console.warn('worker',e);VW=null;}}
   return initVisionMain(say);}
+const within=(p,ms,what)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('tiempo: '+what)),ms))]);
 async function initVisionMain(say){const V=await import(MP+'/vision_bundle.mjs');const fs=await V.FilesetResolver.forVisionTasks(MP+'/wasm');say('Cargando lector de manos…');
   const mk=d=>V.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:HAND_URL,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.45,minTrackingConfidence:.45});
   try{hl=await mk('GPU');}catch(e){hl=await mk('CPU');}
@@ -724,23 +727,26 @@ const bar=$('bar');bar.innerHTML=Object.entries(AB).map(([k,a])=>`<button class=
 const abBtns=[...bar.children];bar.addEventListener('click',e=>{const b=e.target.closest('.ab');if(b)cast(b.dataset.k);});
 let playing=false,voiceOn=false,showBtns=null,started=false,cap30=false,fN=0;
 function applyBtns(){const on=showBtns===null?!camOK:showBtns;bar.style.display=playing&&on?'flex':'none';$('move').style.display=playing&&on?'flex':'none';for(const b of $('btnSeg').children)b.setAttribute('aria-pressed',(b.dataset.v==='1')===on);}
-function begin(){started=true;const st=$('start');st.classList.add('out');setTimeout(()=>{st.style.display='none';},700);$('top').style.display='flex';playing=true;applyBtns();if(D.phase==='none'&&!AU.music)playMusic('battle',1.5);}
+function begin(){if(started)return;started=true;const st=$('start');st.classList.add('out');setTimeout(()=>{st.style.display='none';},700);$('top').style.display='flex';playing=true;applyBtns();if(D.phase==='none'&&!AU.music)playMusic('battle',1.5);}
 /* título letra por letra */
 (()=>{let i=0;for(const w of document.querySelectorAll('#ttl .w')){const t=w.textContent;w.textContent='';for(const ch of t){const sp=document.createElement('span');sp.className='ch';sp.style.setProperty('--i',i++);sp.textContent=ch;w.appendChild(sp);}}setTimeout(()=>$('ttl').classList.add('shine'),2200);})();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function setLoad(v,t){$('arc').style.strokeDashoffset=String(327*(1-clamp(v,0,1)));$('pct').textContent=Math.round(clamp(v,0,1)*100)+'%';if(t)$('step').textContent=t;}
+let skipT=0;$('skip').addEventListener('click',()=>{clearTimeout(skipT);begin();});
+addEventListener('error',e=>{if(!started&&$('loader').classList.contains('on'))$('step').textContent='Error: '+(e.message||'desconocido');});
+addEventListener('unhandledrejection',e=>{if(!started&&$('loader').classList.contains('on'))$('step').textContent='Error: '+String(e.reason&&e.reason.message||e.reason).slice(0,80);});
 async function boot(withCam){audioInit();speak(' ');unlockTracks();$('err').textContent='';
   if(withCam&&camOK){begin();return;}
-  $('hero').style.display='none';$('loader').classList.add('on');setLoad(0,'Preparando…');
+  $('hero').style.display='none';$('loader').classList.add('on');setLoad(0,'Preparando…');$('skip').style.display='none';skipT=setTimeout(()=>{$('skip').style.display='inline-block';},9000);
   if(withCam){setLoad(.04,'Abriendo cámara…');
     try{await startCamera();}catch(e){$('loader').classList.remove('on');$('hero').style.display='flex';
       $('err').innerHTML='No se pudo abrir la cámara. Revisa los permisos del navegador o ábrelo desde tu link: <a href="https://feromg.github.io/expansion-de-dominio-/">feromg.github.io/expansion-de-dominio-</a>. También puedes jugar sin cámara.';return;}
     if(voiceOn)startSpeech();
     setLoad(.1,'Cargando lector de manos…');
-    try{await initVision(t=>setLoad(/cabeza/.test(t)?.33:.14,t));}catch(e){console.warn(e);setLoad(.4,'No cargó el lector de manos; usa los botones');await wait(900);}}
+    try{await within(initVision(t=>setLoad(/cabeza/.test(t)?.33:.14,t)),70000,'visión');}catch(e){console.warn(e);setLoad(.4,'No cargó el lector de manos; usa los botones');await wait(900);}}
   setLoad(withCam?.45:.05,'Preparando música y efectos…');const base=withCam?.45:.05;
   await prepareAudio(f=>setLoad(base+(.97-base)*f));
-  setLoad(1,'¡Listo!');await wait(450);begin();
+  clearTimeout(skipT);setLoad(1,'¡Listo!');await wait(450);if(started)return;begin();
   if(withCam){recenter();showPrompt('Mira al frente un segundo','Luego gira la cabeza para dar vuelta y acerca la cara para avanzar',false,5000);}
   else showPrompt('Arrastra para girar','Toca una técnica abajo · ▲▼ para caminar',false,4000);}
 $('go').addEventListener('click',()=>boot(true));
