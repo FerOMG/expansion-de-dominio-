@@ -136,6 +136,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 <div class="sheet" id="opts"><div class="panel"><div class="phead"><h2>Opciones</h2><button class="x" data-close aria-label="Cerrar">✕</button></div>
   <div class="opt"><span>Calidad<small>«Auto» baja la resolución si se traba</small></span><div class="seg" id="qSeg"><button data-q="baja">Baja</button><button data-q="auto">Auto</button><button data-q="alta">Alta</button></div></div>
   <div class="opt"><span>Giro con la cabeza<small>Cámbialo si gira al revés</small></span><div class="seg" id="invSeg"><button data-v="0" aria-pressed="true">Normal</button><button data-v="1" aria-pressed="false">Invertido</button></div></div>
+  <div class="opt"><span>Autoapuntado<small>Fuerte: la vista gira sola hacia el enemigo · Suave: solo los ataques lo buscan</small></span><div class="seg" id="aimSeg"><button data-v="fuerte">Fuerte</button><button data-v="suave">Suave</button><button data-v="no">No</button></div></div>
   <div class="opt"><span>Activar la expansión<small>Con voz: haces el sello y dices «Expansión de dominio»</small></span><div class="seg" id="dvSeg"><button data-v="1" aria-pressed="true">Con voz</button><button data-v="0" aria-pressed="false">Solo sello</button></div></div>
   <div class="opt"><span>Lanzar técnicas con la voz<small>Di «Azul», «Rojo», «Púrpura»…</small></span><div class="seg" id="voiceSeg"><button data-v="0" aria-pressed="true">No</button><button data-v="1" aria-pressed="false">Sí</button></div></div>
   <div class="opt"><span>Idioma de la voz</span><div class="seg" id="langSeg"><button data-l="es-MX" aria-pressed="true">Español</button><button data-l="ja-JP" aria-pressed="false">日本語</button></div></div>
@@ -357,7 +358,13 @@ const ray=new THREE.Raycaster(),_v2=new THREE.Vector2();
 function dirAt(nx,ny){_v2.set(clamp(nx,-.95,.95),clamp(ny,-.95,.95));ray.setFromCamera(_v2,cam);return ray.ray.direction.clone();}
 const crossDir=()=>dirAt(0,0),scrDir=p=>dirAt(p.x/W*2-1,-(p.y/H*2-1));
 function nearestTarget(d,maxAng,maxDist){let best=null,bs=1e9;for(const e of EN){if(e.spawn<.6)continue;const to=ctr(e,_t2).sub(cam.position),dist=to.length(),ang=to.normalize().angleTo(d);if(ang<maxAng&&dist<maxDist){const s=ang*25+dist;if(s<bs){bs=s;best=e;}}}return best;}
-function assist(d,ang=.2){const t=nearestTarget(d,ang,50);return t?ctr(t,new V3()).sub(cam.position).normalize():d;}
+let aimMode=store.get('aim','fuerte'),lockT=null;
+/* autoapuntado: fija al enemigo más cercano frente a ti (cambia solo si otro queda claramente mejor) */
+function updLock(){if(aimMode==='no'){lockT=null;return;}const fx_=-Math.sin(cam.rotation.y),fz_=-Math.cos(cam.rotation.y);let best=null,bs=1e9,cur=1e9;
+  for(const e of EN){if(e.dead||e.spawn<.6)continue;const dx=e.g.position.x-cam.position.x,dz=e.g.position.z-cam.position.z,dist=Math.hypot(dx,dz);if(dist>45)continue;
+    const ang=Math.acos(clamp((dx*fx_+dz*fz_)/(dist||1),-1,1));if(ang>1.15)continue;const sc=ang*14+dist;if(sc<bs){bs=sc;best=e;}if(e===lockT)cur=sc;}
+  if(!lockT||lockT.dead||cur===1e9||(best&&best!==lockT&&bs<cur*.6))lockT=best;}
+function assist(d,ang=.2){if(aimMode!=='no'&&lockT&&!lockT.dead)return ctr(lockT,new V3()).sub(cam.position).normalize();const t=nearestTarget(d,ang,50);return t?ctr(t,new V3()).sub(cam.position).normalize():d;}
 function later(t,fn){TIMERS.push({t,fn});}
 function updTimers(dt){for(let i=TIMERS.length-1;i>=0;i--){TIMERS[i].t-=dt;if(TIMERS[i].t<=0){const f=TIMERS[i].fn;TIMERS.splice(i,1);f();}}}
 function use(k){cd[k]=AB[k].cd;toast(AB[k].n,AB[k].c);}
@@ -386,7 +393,7 @@ function castDesm(sp,ang,o={}){if(!o.free)cd.desm=AB.desm.cd;sfx('f_desm','slash
     if(life<=0){killObj(g);return false;}return true;}});}
 function quickSlash(p,ang,sc=.55){const f=p.clone().sub(cam.position).normalize(),{s,n}=slashBasis(f,ang),g=slashMesh(0xffffff,Math.random()<.5?0xff2040:0xff5a20);orient(g,n,s,f);g.position.copy(p).addScaledVector(n,rand(-.3,.3));g.scale.setScalar(sc);scene.add(g);let l=.24;
   ACT.push({update(dt){l-=dt;g.scale.setScalar(sc*(1+(.24-l)*2));g.children.forEach(m=>m.material.opacity=Math.max(0,l/.24));if(l<=0){killObj(g);return false;}return true;}});}
-function castPartir(){use('partir');const t=nearestTarget(crossDir(),.6,32)||nearestTarget(crossDir(),1.2,14);const p=t?center(t):cam.position.clone().addScaledVector(crossDir(),7);
+function castPartir(){use('partir');const t=(aimMode!=='no'&&lockT&&!lockT.dead&&lockT.g.position.distanceTo(cam.position)<32?lockT:null)||nearestTarget(crossDir(),.6,32)||nearestTarget(crossDir(),1.2,14);const p=t?center(t):cam.position.clone().addScaledVector(crossDir(),7);
   if(t){t.hold=.6;}sfx('f_combo','slash1',1);for(let i=0;i<10;i++)later(i*.035,()=>{quickSlash(t&&!t.dead?center(t):p,rand(0,Math.PI));if(!AU.buf.f_combo&&i%2===0)play('slash'+(1+i%3),.45,1.25);});
   later(.4,()=>{sfx('f_final',null,1);if(t&&!t.dead){const c=center(t);slice(t,new V3(rand(-1,1),rand(-.4,1),rand(-1,1)),c,{sep:2.6});burst(c,60,C.red,8,.22,.7,5);}});}
 let mundoFx=null;
@@ -428,7 +435,7 @@ function castFuga(){use('fuga');play('fuga',1);const dir=assist(crossDir(),.25),
     if(hit){explode(g.position.clone(),dir,'fire');shaft.geometry.dispose();head.geometry.dispose();killObj(g);return false;}return true;}});}
 const BFP=1.25;let bfFx=0,punchFx=0,bfStreak=0;
 const bfPhase=()=>((performance.now()/1000)%BFP)/BFP,inBF=()=>{const p=bfPhase();return p>.87||p<.05;};
-function castPunch(force){const d=crossDir(),best=nearestTarget(d,.65,7.5),black=force===undefined?inBF():force;
+function castPunch(force){const d=assist(crossDir(),.65),best=(aimMode!=='no'&&lockT&&!lockT.dead&&lockT.g.position.distanceTo(cam.position)<8.5?lockT:null)||nearestTarget(d,.65,7.5),black=force===undefined?inBF():force;
   if(black){use('destello');bfFx=.6;bfStreak++;play('bf',1);duck(.2,1);impactFrame();shake=Math.max(shake,24);slowmo(.18,.45);fovKick=-10;const p=best?center(best):cam.position.clone().addScaledVector(d,3);
     burst(p,140,C.red,15,.3,.6);burst(p,60,C.ichor,9,.6,.8);if(best){shatter(best,'blast',{center:cam.position.clone(),power:2.2,push:d});for(const e of[...EN])if(e.g.position.distanceTo(p)<5)shatter(e,'blast',{center:p,power:1.6});}}
   else{bfStreak=0;punchFx=.25;play('punch',.8);if(best){burst(center(best),25,C.white,5,.18,.35);if(best.hp-45<=0)shatter(best,'blast',{center:cam.position.clone(),push:d});else damage(best,45,d.clone().multiplyScalar(1.6));}}}
@@ -785,6 +792,8 @@ segPick('langSeg',b=>{lang=b.dataset.l;if(recOn)startSpeech();});
 segPick('qSeg',b=>setQuality(b.dataset.q));
 segPick('voiceSeg',b=>{voiceOn=b.dataset.v==='1';if(voiceOn&&camOK)startSpeech();else stopSpeech();});
 segPick('btnSeg',b=>{showBtns=b.dataset.v==='1';applyBtns();});
+for(const b of $('aimSeg').children)b.setAttribute('aria-pressed',b.dataset.v===aimMode);
+segPick('aimSeg',b=>{aimMode=b.dataset.v;store.set('aim',aimMode);if(aimMode==='no')lockT=null;});
 segPick('dvSeg',b=>{domainVoice=b.dataset.v==='1';if(domainVoice&&camOK&&!recOn)startSpeech();});
 segPick('pvSeg',b=>{purpleVoice=b.dataset.v==='1';});
 $('bSpawn').addEventListener('click',()=>{audioInit();spawnEnemy();});
@@ -811,6 +820,7 @@ let bodyYaw=0,lookPitch=0;
 function updateCamera(dt){let turn=keyTurn*1.9,mv=keyMove||touchMove;
   const hf=head.ok&&calib&&calib.ready&&performance.now()-head.seen<600;if(hf&&!turn&&!mv){turn=head.turn*1.7;mv=head.move;}
   if(D.phase==='in')mv=turn=0;bodyYaw+=turn*dt;
+  if(aimMode==='fuerte'&&lockT&&!lockT.dead&&!turn&&!drag&&D.phase!=='in'){const ty=Math.atan2(-(lockT.g.position.x-cam.position.x),-(lockT.g.position.z-cam.position.z));let df=ty-bodyYaw;df=Math.atan2(Math.sin(df),Math.cos(df));bodyYaw+=df*Math.min(1,dt*3.2);}
   if(mv&&playing){const s=mv>0?5.5:-3.5;cam.position.x-=Math.sin(bodyYaw)*s*dt;cam.position.z-=Math.cos(bodyYaw)*s*dt;const r=Math.hypot(cam.position.x,cam.position.z);if(r>62){cam.position.x*=62/r;cam.position.z*=62/r;}}
   lookPitch=lerp(lookPitch,manPitch+camFx.pitch,.15);cam.position.y=1.7+camFx.dy+(mv?Math.sin(T*9)*.05:0);
   shake*=Math.pow(.03,dt);const sk=shake*.0022;cam.rotation.set(lookPitch+rand(-sk,sk),bodyYaw+rand(-sk,sk),rand(-sk,sk)*.5);
@@ -867,6 +877,11 @@ function drawOverlay(dt){fx.setTransform(fxS,0,0,fxS,0,0);fx.clearRect(0,0,W,H);
     fx.lineWidth=2;fx.strokeStyle=`rgba(255,220,150,${k})`;fx.beginPath();fx.moveTo(cx+Math.cos(a-1)*r,cy+Math.sin(a-1)*r);fx.lineTo(p.x,p.y);fx.lineTo(cx+Math.cos(a+1)*r,cy+Math.sin(a+1)*r);fx.stroke();
     fx.lineWidth=4;fx.strokeStyle=`rgba(255,240,200,${k})`;fx.beginPath();fx.moveTo(p.x,p.y);fx.lineTo(f.x+Math.cos(a)*40,f.y+Math.sin(a)*40);fx.stroke();orb2d({x:f.x+Math.cos(a)*40,y:f.y+Math.sin(a)*40},18+k*16,'255,120,30');}
   fx.globalCompositeOperation='source-over';
+  /* marcador del objetivo fijado */
+  if(lockT&&!lockT.dead&&D.phase!=='in'){const v=ctr(lockT,_t2).project(cam);if(v.z<1){const x=(v.x+1)/2*W,y=(1-v.y)/2*H,r=34+Math.sin(T*6)*3,a=T*1.5;
+    fx.save();fx.translate(x,y);fx.rotate(a);fx.strokeStyle='rgba(255,60,80,.95)';fx.lineWidth=3;
+    for(let i=0;i<4;i++){fx.rotate(Math.PI/2);fx.beginPath();fx.moveTo(r,-10);fx.lineTo(r,-r);fx.lineTo(10,-r);fx.stroke();}fx.restore();
+    const hp=clamp(lockT.hp/lockT.maxhp,0,1);fx.fillStyle='rgba(0,0,0,.55)';fx.fillRect(x-30,y+r+8,60,6);fx.fillStyle='#ff3a55';fx.fillRect(x-30,y+r+8,60*hp,6);}}
   /* mira + anillo del Destello Negro */
   if(D.phase!=='in'){const cx=W/2,cy=H/2,ph=bfPhase(),inW=inBF(),rr=16+(1-ph)*56;
     fx.lineWidth=2;fx.strokeStyle='rgba(255,255,255,.85)';fx.beginPath();fx.arc(cx,cy,9,0,6.283);fx.stroke();fx.fillStyle='#fff';fx.fillRect(cx-1.5,cy-1.5,3,3);
@@ -913,7 +928,7 @@ function frame(now){requestAnimationFrame(frame);
   ftA+=rdt;ftN++;ftT+=rdt;if(ftT>1.2&&!sheet){const avg=cap30?ftA/ftN/2:ftA/ftN;detGap=avg>1/24?45:33;if(qName!=='alta'){if(avg>1/40){slowN++;fastN=0;}else if(avg<1/57){fastN++;slowN=0;}else slowN=fastN=0;if(slowN>=2&&rs>.42){rs=Math.max(.42,rs-.1);applyRes();slowN=0;}else if(slowN>=3&&rs<=.42&&!cap30){cap30=true;slowN=0;}else if(fastN>=4&&rs<Q.max){rs=Math.min(Q.max,rs+.05);applyRes();fastN=0;}}ftA=ftN=ftT=0;}
   updDomain(rdt);if(slowT>0){slowT-=rdt;timeScale=slowV;}else timeScale=lerp(timeScale,1,.08);const dt=rdt*timeScale;T+=dt;
   vision(now);for(const k in cd)cd[k]=Math.max(0,cd[k]-rdt);hurtCD=Math.max(0,hurtCD-rdt);
-  updateCamera(rdt);
+  updLock();updateCamera(rdt);
   
   if(playing)updEnemies(dt);updHalves(dt);updDeb(dt);updTimers(dt);for(let i=ACT.length-1;i>=0;i--)if(!ACT[i].update(dt))ACT.splice(i,1);updP(dt);
   sky.position.copy(cam.position);voidSet.position.copy(cam.position);ground.position.set(Math.round(cam.position.x/4)*4,0,Math.round(cam.position.z/4)*4);
