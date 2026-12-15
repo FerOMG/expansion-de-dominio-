@@ -157,6 +157,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 <div id="prompt"><b id="pBig"></b><small id="pSmall"></small><button class="btn" id="shout">¡Expansión de dominio! (toca si no te escucha)</button></div>
 <div id="toast"><b></b></div>
 <div id="heard"></div>
+<button id="sndTip" class="btn" style="display:none;position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 100px);transform:translateX(-50%);z-index:7;background:#ff2a3d;border-color:transparent">🔊 Toca aquí para activar el sonido</button>
 <div id="bar"></div>
 
 <script type="module">
@@ -473,7 +474,9 @@ function makeTitle(k){const c=document.createElement('canvas');c.width=1100;c.he
 /* ================= AUDIO: música y efectos pre-renderizados (original) ================= */
 const AU={c:null,buf:{},music:null,want:null,ready:false};let muted=false,userMusic=false;
 const SR_=32000;
-function audioInit(){if(AU.c){if(AU.c.state==='suspended')AU.c.resume();return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=new AC();AU.c=c;
+function audioInit(){try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+  if(AU.c){if(AU.c.state!=='running')AU.c.resume().catch(()=>{});return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=new AC();AU.c=c;c.resume().catch(()=>{});
+  c.onstatechange=()=>{if(c.state!=='running'&&!document.hidden)c.resume().catch(()=>{});};
   const comp=c.createDynamicsCompressor();comp.threshold.value=-12;comp.knee.value=8;comp.ratio.value=4;comp.attack.value=.003;comp.release.value=.2;comp.connect(c.destination);
   AU.master=c.createGain();AU.master.gain.value=muted?0:.9;AU.master.connect(comp);AU.mBus=c.createGain();AU.mBus.connect(AU.master);AU.sBus=c.createGain();AU.sBus.connect(AU.master);
   const s=c.createBufferSource();s.buffer=c.createBuffer(1,1,22050);s.connect(c.destination);s.start(0);}
@@ -734,6 +737,9 @@ function begin(){if(started)return;started=true;const st=$('start');st.classList
 (()=>{let i=0;for(const w of document.querySelectorAll('#ttl .w')){const t=w.textContent;w.textContent='';for(const ch of t){const sp=document.createElement('span');sp.className='ch';sp.style.setProperty('--i',i++);sp.textContent=ch;w.appendChild(sp);}}setTimeout(()=>$('ttl').classList.add('shine'),2200);})();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function setLoad(v,t){$('arc').style.strokeDashoffset=String(327*(1-clamp(v,0,1)));$('pct').textContent=Math.round(clamp(v,0,1)*100)+'%';if(t)$('step').textContent=t;}
+function wakeAudio(){if(!AU.c)return;if(AU.c.state!=='running')AU.c.resume().catch(()=>{});
+  if(AU.music&&AU.music.el&&AU.music.el.a.paused&&!userMusic){const pr=AU.music.el.a.play();if(pr&&pr.catch)pr.catch(()=>{});}}
+for(const ev of['pointerdown','touchend','keydown'])addEventListener(ev,wakeAudio,{passive:true});
 let skipT=0;$('skip').addEventListener('click',()=>{clearTimeout(skipT);begin();});
 addEventListener('error',e=>{if(!started&&$('loader').classList.contains('on'))$('step').textContent='Error: '+(e.message||'desconocido');});
 addEventListener('unhandledrejection',e=>{if(!started&&$('loader').classList.contains('on'))$('step').textContent='Error: '+String(e.reason&&e.reason.message||e.reason).slice(0,80);});
@@ -771,6 +777,7 @@ $('bPip').addEventListener('click',()=>{const p=$('pip'),on=p.style.display!=='b
 $('bMute').addEventListener('click',()=>{muted=!muted;$('bMute').textContent='Sonido: '+(muted?'no':'sí');if(AU.master)AU.master.gain.value=muted?0:.9;$('userAudio').muted=muted;});
 $('bMusic').addEventListener('click',()=>{if(userMusic){userMusic=false;$('userAudio').pause();$('bMusic').textContent='Tu música';playMusic(D.phase==='on'?D.kind:'battle',1);}else $('musicFile').click();});
 $('musicFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const a=$('userAudio');a.src=URL.createObjectURL(f);a.volume=.8;a.play().then(()=>{musicFade(.5);userMusic=true;stopLayer(.3);$('bMusic').textContent='Música: tuya ✕';}).catch(()=>{});});
+$('sndTip').addEventListener('click',()=>{wakeAudio();if(AU.c&&!AU.music&&!userMusic)playMusic(D.phase==='on'?D.kind:'battle',.5);});
 $('shout').addEventListener('click',()=>{if(D.armed)startDomain(D.armed);});
 let touchMove=0,keyMove=0,keyTurn=0,manPitch=0,drag=null;
 for(const[id,v]of[['mUp',1],['mDn',-1]]){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();touchMove=v;});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{touchMove=0;});}
@@ -875,11 +882,12 @@ function hud(){if(++hudN%6)return;const now=performance.now();
   const dm=D.phase==='on'?` · Dominio ${Math.ceil(16-D.t)} s`:'';
   $('score').innerHTML=`Exorcizados ${score}${combo>1&&now-lastKill<2600?` · combo ×${combo}`:''}<small>${st}${dm}${bfStreak>1?` · Destellos seguidos ${bfStreak}`:''}</small>`;
   abBtns.forEach(b=>{const k=b.dataset.k,p=AB[k].cd?clamp(cd[k]/AB[k].cd,0,1):0;b.style.setProperty('--p',p.toFixed(2));});
+  const blocked=started&&!muted&&AU.c&&(AU.c.state!=='running'||(AU.music&&AU.music.el&&AU.music.el.a.paused&&!userMusic));$('sndTip').style.display=blocked?'block':'none';
   if(promptT&&now>promptT){promptT=0;if(!D.armed)hidePrompt();}if(now-heardT>3500)$('heard').style.opacity=0;}
 
 /* ================= Bucle principal + resolución automática ================= */
 let last=performance.now(),ftA=0,ftN=0,ftT=0,slowN=0,fastN=0;
-addEventListener('resize',applyRes);document.addEventListener('visibilitychange',()=>{if(!AU.c)return;if(document.hidden)AU.c.suspend();else AU.c.resume();});setQuality(qName);
+addEventListener('resize',applyRes);document.addEventListener('visibilitychange',()=>{if(!AU.c)return;if(document.hidden)AU.c.suspend();else{AU.c.resume().catch(()=>{});wakeAudio();}});setQuality(qName);
 function frame(now){requestAnimationFrame(frame);
   if(!started){last=now;return;}
   const sheet=$('how').classList.contains('on')||$('opts').classList.contains('on');fN++;
